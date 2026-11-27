@@ -1,0 +1,14 @@
+# Ignoruj foldery z pamięcią podręczną Pythona
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignoruj środowiska wirtualne
+venv/
+.venv/
+env/
+
+# Ignoruj pliki konfiguracyjne edytorów
+.vscode/
+.idea/

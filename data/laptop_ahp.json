@@ -1,0 +1,87 @@
+{
+  "goal": "Wybór optymalnego laptopa do nauki, programowania i uruchamiania kontenerów/maszyn wirtualnych dla studenta informatyki w budżecie do 6000 zł.",
+  "criteria": [
+    "K1: Cena zakupu [PLN]",
+    "K2: Wydajność procesora [Cinebench R23 Multi]",
+    "K3: Pamięć RAM i przestrzeń dyskowa [GB]",
+    "K4: Czas pracy na baterii [h]",
+    "K5: Waga i mobilność [kg]",
+    "K6: Jakość klawiatury i ekranu [ocena]"
+  ],
+  "variants": [
+    "W1: Lenovo ThinkPad T14 Gen 5 (Ryzen 7 PRO 8840U / 32GB / 1TB)",
+    "W2: Apple MacBook Air 13 M3 (M3 / 16GB / 512GB)",
+    "W3: ASUS Zenbook 14 OLED UX3405 (Ultra 7 155H / 16GB / 1TB)",
+    "W4: Dell Inspiron 16 Plus 7640 (Ultra 7 155H / 32GB / 1TB)",
+    "W5: Lenovo Legion Slim 5 16 (Ryzen 7 8845HS / 16GB / 512GB)"
+  ],
+  "specs_summary": [
+    {
+      "variant": "W1",
+      "price_pln": 5799,
+      "cb_r23": 12400,
+      "ram_gb": 32,
+      "ssd_gb": 1000,
+      "battery_h": 11.5,
+      "weight_kg": 1.38
+    },
+    {
+      "variant": "W2",
+      "price_pln": 5499,
+      "cb_r23": 10600,
+      "ram_gb": 16,
+      "ssd_gb": 512,
+      "battery_h": 15.0,
+      "weight_kg": 1.24
+    },
+    {
+      "variant": "W3",
+      "price_pln": 4899,
+      "cb_r23": 13500,
+      "ram_gb": 16,
+      "ssd_gb": 1000,
+      "battery_h": 10.5,
+      "weight_kg": 1.28
+    },
+    {
+      "variant": "W4",
+      "price_pln": 5299,
+      "cb_r23": 14100,
+      "ram_gb": 32,
+      "ssd_gb": 1000,
+      "battery_h": 9.0,
+      "weight_kg": 1.9
+    },
+    {
+      "variant": "W5",
+      "price_pln": 5699,
+      "cb_r23": 16200,
+      "ram_gb": 16,
+      "ssd_gb": 512,
+      "battery_h": 6.5,
+      "weight_kg": 2.3
+    }
+  ],
+  "criteria_upper_triangle": [2, 2, 3, 4, 5, 2, 3, 4, 4, 2, 3, 3, 2, 2, 1],
+  "variants_upper_triangles": {
+    "K1: Cena zakupu [PLN]": [
+      0.5, 0.2, 0.3333333333, 1.0, 0.25, 0.5, 2.0, 3.0, 5.0, 3.0
+    ],
+    "K2: Wydajność procesora [Cinebench R23 Multi]": [
+      2.0, 0.5, 0.5, 0.25, 0.3333333333, 0.3333333333, 0.2, 1.0, 0.3333333333,
+      0.3333333333
+    ],
+    "K3: Pamięć RAM i przestrzeń dyskowa [GB]": [
+      5.0, 3.0, 1.0, 5.0, 0.3333333333, 0.2, 1.0, 0.3333333333, 3.0, 5.0
+    ],
+    "K4: Czas pracy na baterii [h]": [
+      0.3333333333, 2.0, 3.0, 5.0, 4.0, 5.0, 7.0, 2.0, 4.0, 3.0
+    ],
+    "K5: Waga i mobilność [kg]": [
+      0.5, 0.5, 4.0, 6.0, 1.0, 5.0, 7.0, 5.0, 7.0, 3.0
+    ],
+    "K6: Jakość klawiatury i ekranu [ocena]": [
+      1.0, 2.0, 4.0, 3.0, 2.0, 4.0, 3.0, 3.0, 2.0, 0.5
+    ]
+  }
+}
