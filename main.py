@@ -100,12 +100,12 @@ def run_from_json(json_path: Path) -> None:
     print("SYSTEM WSPOMAGANIA DECYZJI - METODA AHP (Analytic Hierarchy Process)")
     print(f"CEL DECYZJI: {goal}")
 
-    # 1. Macierz kryteriów
+    # Macierz kryteriów
     m_crit = build_reciprocal_matrix(len(criteria), data["criteria_upper_triangle"])
     res_crit = analyze_matrix(m_crit, criteria)
     print_matrix_report("Porównanie kryteriów względem celu", res_crit)
 
-    # 2. Macierze wariantów dla każdego kryterium
+    # Macierze wariantów dla każdego kryterium
     variant_weights_cols = []
     for crit in criteria:
         upper = data["variants_upper_triangles"][crit]
@@ -117,7 +117,7 @@ def run_from_json(json_path: Path) -> None:
     W_variants = np.column_stack(variant_weights_cols)
     w_criteria = res_crit["weights"]
 
-    # 3. Ranking końcowy
+    # Ranking końcowy
     ranking = compute_final_ranking(w_criteria, W_variants, variants)
     print("\n" + "=" * 78)
     print("RANKING KOŃCOWY WARIANTÓW")
@@ -125,7 +125,7 @@ def run_from_json(json_path: Path) -> None:
     for item in ranking:
         print(f"  {item['rank']}. {item['variant']:<58s} -> {item['score']:.4f} ({item['percent']:.2f}%)")
 
-    # 4. Analiza wrażliwości ±20%
+    # Analiza wrażliwości ±20%
     sens = sensitivity_analysis(w_criteria, W_variants, criteria, variants, deltas=(-0.20, 0.0, 0.20))
     print("\n" + "=" * 78)
     print(f"ANALIZA WRAŻLIWOŚCI (kryterium: {sens['criterion_name']}, waga bazowa = {sens['base_weight']:.4f})")
@@ -142,7 +142,7 @@ def run_from_json(json_path: Path) -> None:
 
 
 def interactive_single_matrix() -> None:
-    """Tryb demonstracyjny na obronę: wpisanie własnej macierzy n x n z górnego trójkąta."""
+    """Wpisanie własnej macierzy n x n z górnego trójkąta."""
     n = int(input("Podaj rozmiar macierzy n (3..10): "))
     labels = [f"Element_{i+1}" for i in range(n)]
     upper = []

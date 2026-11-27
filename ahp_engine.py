@@ -74,7 +74,7 @@ def analyze_matrix(matrix: np.ndarray, labels: list[str]) -> dict:
     if n not in RI_TABLE:
         raise ValueError(f"Brak wartości RI w tablicy dla n={n}.")
 
-    # 1. Metoda wektora własnego (Lab 13)
+    # Metoda wektora własnego (Lab 13)
     eigvals, eigvecs = np.linalg.eig(matrix)
     max_idx = int(np.argmax(eigvals.real))
     lambda_max = float(eigvals[max_idx].real)
@@ -85,12 +85,12 @@ def analyze_matrix(matrix: np.ndarray, labels: list[str]) -> dict:
     weights_eig = np.abs(raw_vec)
     weights_eig = weights_eig / np.sum(weights_eig)
 
-    # 2. Metoda średnich geometrycznych wierszy (porównawcza)
+    # Metoda średnich geometrycznych wierszy (porównawcza)
     geom_means = np.prod(matrix, axis=1) ** (1.0 / n)
     weights_gm = geom_means / np.sum(geom_means)
     max_method_diff = float(np.max(np.abs(weights_eig - weights_gm)))
 
-    # 3. Badanie spójności (CI i CR)
+    # Badanie spójności (CI i CR)
     ci = (lambda_max - n) / (n - 1) if n > 1 else 0.0
     if abs(ci) < 1e-12:
         ci = 0.0
