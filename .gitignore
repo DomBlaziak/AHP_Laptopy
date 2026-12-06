@@ -12,3 +12,5 @@ env/
 # Ignoruj pliki konfiguracyjne edytorów
 .vscode/
 .idea/
+
+output/
