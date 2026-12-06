@@ -2,6 +2,7 @@
 Moduł zawierający funkcje do analizy metodą AHP (Analytic Hierarchy Process).
 """
 
+import math
 import numpy as np
 
 # Tabela losowego indeksu spójności RI (Saaty) dla rozmiaru macierzy n = 1..10
@@ -24,7 +25,14 @@ def build_reciprocal_matrix(n: int, upper_triangle: list[float]) -> np.ndarray:
     Tworzy macierz porównań parami n x n z listy n*(n-1)/2 elementów
     leżących powyżej głównej przekątnej. Wymusza a_ii = 1 oraz a_ji = 1 / a_ij.
     """
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"Rozmiar macierzy n musi być liczbą całkowitą >= 1 (otrzymano: {n!r}).")
+    if n not in RI_TABLE:
+        raise ValueError(f"Brak wartości RI w tablicy dla n={n} (obsługiwany zakres: 1..{max(RI_TABLE)}).")
+
     expected = n * (n - 1) // 2
+    if not isinstance(upper_triangle, (list, tuple, np.ndarray)):
+        raise ValueError("Parametr upper_triangle musi być sekwencją liczb.")
     if len(upper_triangle) != expected:
         raise ValueError(
             f"Nieprawidłowa liczba porównań dla n={n}: oczekiwano {expected}, otrzymano {len(upper_triangle)}."
@@ -34,9 +42,17 @@ def build_reciprocal_matrix(n: int, upper_triangle: list[float]) -> np.ndarray:
     idx = 0
     for i in range(n):
         for j in range(i + 1, n):
-            val = float(upper_triangle[idx])
-            if val <= 0:
-                raise ValueError("Oceny w skali Saaty'ego muszą być liczbami dodatnimi.")
+            raw_val = upper_triangle[idx]
+            if isinstance(raw_val, bool):
+                raise ValueError("Oceny w skali Saaty'ego muszą być liczbami dodatnimi, nie wartością logiczną.")
+            try:
+                val = float(raw_val)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Nieprawidłowa wartość oceny porównania: {raw_val!r}.") from exc
+
+            if not math.isfinite(val) or val <= 0.0:
+                raise ValueError("Oceny w skali Saaty'ego muszą być skończonymi liczbami dodatnimi.")
+
             matrix[i, j] = val
             matrix[j, i] = 1.0 / val
             idx += 1
@@ -45,19 +61,27 @@ def build_reciprocal_matrix(n: int, upper_triangle: list[float]) -> np.ndarray:
 
 def find_most_inconsistent_pair(
     matrix: np.ndarray, weights: np.ndarray, labels: list[str]
-) -> tuple[str, str, float, float]:
+) -> tuple[str, str, float, float] | None:
     """
     Znajduje parę (i, j) powyżej przekątnej, dla której podana ocena a_ij
     najbardziej odbiega od teoretycznego ilorazu wag w_i / w_j.
+    Dla macierzy 1x1 zwraca None (brak par poza przekątną).
     """
     n = matrix.shape[0]
-    worst_pair = (labels[0], labels[1], matrix[0, 1], weights[0] / weights[1])
+    if n < 2:
+        return None
+    if len(labels) != n or len(weights) != n:
+        raise ValueError("Rozmiary macierzy, wag i etykiet muszą być zgodne.")
+    if np.any(weights <= 0.0):
+        raise ValueError("Wszystkie wagi muszą być dodatnie.")
+
+    worst_pair = (labels[0], labels[1], float(matrix[0, 1]), float(weights[0] / weights[1]))
     max_ratio_error = -1.0
 
     for i in range(n):
         for j in range(i + 1, n):
-            ideal_ratio = weights[i] / weights[j]
-            actual = matrix[i, j]
+            ideal_ratio = float(weights[i] / weights[j])
+            actual = float(matrix[i, j])
             ratio_error = max(actual / ideal_ratio, ideal_ratio / actual)
             if ratio_error > max_ratio_error:
                 max_ratio_error = ratio_error
@@ -69,28 +93,46 @@ def find_most_inconsistent_pair(
 def analyze_matrix(matrix: np.ndarray, labels: list[str]) -> dict:
     """
     Oblicza dla macierzy porównań parami:
-    - lambda_max oraz znormalizowany wektor własny (wagi główne),
+    - lambda_max oraz znormalizowany główny wektor własny (wagi),
     - wagi przybliżone metodą średnich geometrycznych wierszy (do porównania),
     - wskaźnik spójności CI oraz współczynnik spójności CR,
     - informację o przekroczeniu progu CR >= 0.10 wraz z najbardziej niespójną parą.
     """
+    matrix = np.asarray(matrix, dtype=float)
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+        raise ValueError("Macierz porównań musi być dwuwymiarową macierzą kwadratową.")
+
     n = matrix.shape[0]
     if n not in RI_TABLE:
         raise ValueError(f"Brak wartości RI w tablicy dla n={n}.")
+    if len(labels) != n:
+        raise ValueError(f"Liczba etykiet ({len(labels)}) musi odpowiadać rozmiarowi macierzy ({n}).")
+    if not np.all(np.isfinite(matrix)) or np.any(matrix <= 0.0):
+        raise ValueError("Wszystkie elementy macierzy porównań muszą być skończone i dodatnie.")
+    if not np.allclose(np.diag(matrix), 1.0, atol=1e-9):
+        raise ValueError("Elementy na głównej przekątnej macierzy porównań muszą wynosić 1.")
+    if not np.allclose(matrix * matrix.T, 1.0, rtol=1e-6, atol=1e-9):
+        raise ValueError("Macierz nie spełnia warunku odwrotnej symetrii (a_ji = 1 / a_ij).")
 
-    # Metoda wektora własnego (Lab 13)
+    # Metoda głównego wektora własnego (tw. Perrona-Frobeniusa: dominująca wartość własna jest rzeczywista)
     eigvals, eigvecs = np.linalg.eig(matrix)
-    max_idx = int(np.argmax(eigvals.real))
+    real_mask = np.isclose(eigvals.imag, 0.0, atol=1e-8)
+    real_indices = np.where(real_mask)[0]
+    if len(real_indices) == 0:
+        raise ValueError("Nie znaleziono rzeczywistej wartości własnej dla macierzy porównań.")
+
+    max_idx = int(real_indices[np.argmax(eigvals[real_indices].real)])
     lambda_max = float(eigvals[max_idx].real)
 
     raw_vec = eigvecs[:, max_idx].real
     if np.sum(raw_vec) < 0:
         raw_vec = -raw_vec
-    weights_eig = np.abs(raw_vec)
-    weights_eig = weights_eig / np.sum(weights_eig)
+    if np.any(raw_vec <= 0.0):
+        raise ValueError("Główny wektor własny zawiera niedodatnie składowe — macierz jest numerycznie niepoprawna.")
+    weights_eig = raw_vec / np.sum(raw_vec)
 
-    # Metoda średnich geometrycznych wierszy (porównawcza)
-    geom_means = np.prod(matrix, axis=1) ** (1.0 / n)
+    # Metoda średnich geometrycznych wierszy (bezpieczna numerycznie dzięki log/exp)
+    geom_means = np.exp(np.mean(np.log(matrix), axis=1))
     weights_gm = geom_means / np.sum(geom_means)
     max_method_diff = float(np.max(np.abs(weights_eig - weights_gm)))
 
@@ -128,7 +170,26 @@ def compute_final_ranking(
     Agregacja addytywna: S = W_wariantow @ w_kryteriow.
     variant_weights_matrix ma wymiar (liczba_wariantow x liczba_kryteriow).
     """
-    scores = variant_weights_matrix @ criteria_weights
+    c_weights = np.asarray(criteria_weights, dtype=float)
+    v_matrix = np.asarray(variant_weights_matrix, dtype=float)
+
+    if c_weights.ndim != 1 or len(c_weights) == 0:
+        raise ValueError("Wektor wag kryteriów musi być niepustą tablicą 1D.")
+    if len(variants) == 0:
+        raise ValueError("Lista wariantów nie może być pusta.")
+    if v_matrix.ndim != 2 or v_matrix.shape != (len(variants), len(c_weights)):
+        raise ValueError(
+            f"Nieprawidłowy wymiar macierzy wag wariantów: oczekiwano {(len(variants), len(c_weights))}, "
+            f"otrzymano {v_matrix.shape}."
+        )
+    if not np.all(np.isfinite(c_weights)) or np.any(c_weights < 0.0):
+        raise ValueError("Wagi kryteriów muszą być skończone i nieujemne.")
+    if not np.all(np.isfinite(v_matrix)) or np.any(v_matrix < 0.0):
+        raise ValueError("Wagi wariantów muszą być skończone i nieujemne.")
+    if not math.isclose(float(np.sum(c_weights)), 1.0, rel_tol=1e-5, abs_tol=1e-6):
+        raise ValueError("Wagi kryteriów muszą sumować się do 1.0.")
+
+    scores = v_matrix @ c_weights
     order = np.argsort(scores)[::-1]
     ranking = []
     for pos, idx in enumerate(order, start=1):
@@ -149,23 +210,43 @@ def sensitivity_analysis(
     criteria_names: list[str],
     variants: list[str],
     deltas: tuple[float, ...] = (-0.20, 0.0, 0.20),
+    criterion_index: int | None = None,
 ) -> dict:
     """
-    Zmienia wagę najważniejszego kryterium o zadane odchylenia (np. -20%, 0%, +20%),
-    proporcjonalnie renormalizuje pozostałe wagi do sumy 1 i wyznacza nowe rankingi.
+    Zmienia wagę wybranego (domyślnie najważniejszego) kryterium o zadane odchylenia
+    (np. -20%, 0%, +20%), proporcjonalnie renormalizuje pozostałe wagi do sumy 1
+    i wyznacza nowe rankingi. Gdy zmodyfikowana waga wykracza poza (0, 1), jest
+    bezpiecznie przycinana do przedziału [1e-6, 1 - 1e-6] z oznaczeniem clamped=True.
     """
-    top_idx = int(np.argmax(criteria_weights))
+    c_weights = np.asarray(criteria_weights, dtype=float)
+    if c_weights.ndim != 1 or len(c_weights) < 2:
+        raise ValueError("Analiza wrażliwości wymaga co najmniej dwóch kryteriów.")
+    if len(criteria_names) != len(c_weights):
+        raise ValueError("Liczba nazw kryteriów musi odpowiadać długości wektora wag.")
+    if not deltas:
+        raise ValueError("Lista odchyleń deltas nie może być pusta.")
+
+    top_idx = int(np.argmax(c_weights)) if criterion_index is None else int(criterion_index)
+    if not (0 <= top_idx < len(c_weights)):
+        raise ValueError(f"Indeks kryterium poza zakresem: {top_idx}.")
+
     top_name = criteria_names[top_idx]
-    base_weight = float(criteria_weights[top_idx])
+    base_weight = float(c_weights[top_idx])
+    other_sum = 1.0 - base_weight
+    if other_sum <= 1e-12:
+        raise ValueError("Pozostałe kryteria mają zerową sumę wag — brak możliwości renormalizacji.")
 
     scenarios = []
+    eps = 1e-6
     for delta in deltas:
-        mod_weights = criteria_weights.copy()
-        new_top_w = base_weight * (1.0 + delta)
-        if not (0.0 < new_top_w < 1.0):
-            raise ValueError("Zmodyfikowana waga kryterium wyszła poza przedział (0, 1).")
+        if isinstance(delta, bool) or not math.isfinite(float(delta)):
+            raise ValueError(f"Nieprawidłowa wartość delta: {delta!r}.")
 
-        other_sum = 1.0 - base_weight
+        raw_new_w = base_weight * (1.0 + float(delta))
+        new_top_w = min(max(raw_new_w, eps), 1.0 - eps)
+        clamped = not math.isclose(raw_new_w, new_top_w, rel_tol=0.0, abs_tol=1e-12)
+
+        mod_weights = c_weights.copy()
         scale = (1.0 - new_top_w) / other_sum
         mod_weights *= scale
         mod_weights[top_idx] = new_top_w
@@ -173,8 +254,10 @@ def sensitivity_analysis(
         ranking = compute_final_ranking(mod_weights, variant_weights_matrix, variants)
         scenarios.append(
             {
-                "delta": delta,
-                "modified_weight": new_top_w,
+                "delta": float(delta),
+                "modified_weight": float(new_top_w),
+                "requested_weight": float(raw_new_w),
+                "clamped": clamped,
                 "criteria_weights": mod_weights,
                 "ranking": ranking,
             }
