@@ -1,3 +1,7 @@
+"""
+Moduł zawierający funkcje do analizy metodą AHP (Analytic Hierarchy Process).
+"""
+
 import numpy as np
 
 # Tabela losowego indeksu spójności RI (Saaty) dla rozmiaru macierzy n = 1..10
